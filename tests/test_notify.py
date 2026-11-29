@@ -310,12 +310,65 @@ def test_a_reboot_since_the_last_heartbeat_raises_a_restart_alert(
     assert raised.kind == notify.KIND_RESTART
     assert raised.subject == "netwatch-test"
     assert raised.message == (
-        "The host restarted: last heartbeat 07:33:21 UTC, booted 08:10:21 UTC, down for about"
-        " 37 min. Nothing on it could alert in between."
+        "The host went down without a clean shutdown: last heartbeat 07:33:21 UTC, booted"
+        " 08:10:21 UTC, down for about 37 min. Nothing on it could alert in between."
     )
     assert beat < boot
     assert _notifier(conn, tg, clock).poll() == 1
     assert "WARNING: restart" in tg.texts[0]
+
+
+def test_a_planned_shutdown_raises_no_restart_alert(
+    env: dict[str, str], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Regression: the Netwatch VM was shut down on purpose on 3 Nov (Stop-VM, a clean
+    # shutdown) and started again on 29 Nov; the notifier still sent "The host restarted ...
+    # down for about 25 days", as it would after a crash. With the VMs started only when
+    # needed, every start would send one.
+    settings = load_settings(env)
+    stop = threading.Event()
+    stop.set()
+    assert notify.run(settings, stop, {}, sender=FakeTelegram(), boot_us=0) == 0  # shuts down
+    clock = Clock()
+    clock.us = notify._wall_us() + 26 * 86_400_000_000  # booted 26 days later
+    tg = FakeTelegram()
+    with closing(storage.connect(tmp_path / "netwatch.db")) as conn:
+        caplog.set_level("INFO", logger="netwatch.notify")
+        assert _notifier(conn, tg, clock).start(boot_us=clock.wall() - MINUTE) is None
+        assert _notifier(conn, tg, clock).poll() == 0
+        assert alerts.unsent_summary(conn, 0) == (0, None)
+    assert tg.messages == []
+    assert "shut down cleanly" in caplog.text
+
+
+def test_a_crash_after_a_clean_service_restart_still_alerts(
+    conn: sqlite3.Connection, tg: FakeTelegram, clock: Clock
+) -> None:
+    # An install restarts netwatch-notify (a clean stop, then a start in the same boot); the
+    # heartbeats after it are newer than that stop, so a crash later is still a crash.
+    boot = T0 - 3600 * 1_000_000
+    notifier = _started(conn, tg, clock)
+    notifier.stopped()
+    clock.advance(5)
+    notifier = _notifier(conn, tg, clock)
+    assert notifier.start(boot_us=boot) is None  # same boot: nothing
+    clock.advance(600)
+    notifier.heartbeat()
+    clock.advance(37 * 60)  # the PC crashes
+    raised = _notifier(conn, tg, clock).start(boot_us=clock.wall() - 40_000_000)
+    assert raised is not None
+    assert raised.kind == notify.KIND_RESTART
+
+
+def test_a_clean_stop_before_the_last_heartbeat_does_not_hide_a_crash(
+    conn: sqlite3.Connection, tg: FakeTelegram, clock: Clock
+) -> None:
+    notifier = _started(conn, tg, clock)
+    notifier.stopped()
+    clock.advance(60)
+    notifier.heartbeat()  # running again (the stop was followed by a start)
+    clock.advance(3600)
+    assert _notifier(conn, tg, clock).start(boot_us=clock.wall()) is not None
 
 
 def test_a_quick_reboot_says_under_a_minute() -> None:

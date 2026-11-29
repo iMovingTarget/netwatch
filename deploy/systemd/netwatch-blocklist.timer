@@ -4,8 +4,9 @@ Documentation=https://github.com/iMovingTarget/netwatch
 
 [Timer]
 OnCalendar=daily
-RandomizedDelaySec=1h
-# Catch up after the host was off at the scheduled time.
+# Catch up after the host was off at the scheduled time. The random delay applies to the catch-up
+# run at boot too, so it stays short: the VMs may run for less than an hour at a time.
+RandomizedDelaySec=10min
 Persistent=true
 
 [Install]

@@ -204,12 +204,15 @@ tests:
         exp_alerts: []
       - eval_time: 25m
         alertname: NetwatchDiscoveryStale
+        exp_alerts: []
+      - eval_time: 27m
+        alertname: NetwatchDiscoveryStale
         exp_alerts:
           - exp_labels: {severity: warning, job: netwatch, instance: netwatch}
             exp_annotations:
               summary: LAN device scans have stopped
               description: >-
-                The last LAN scan finished 25m 0s ago; scans run every five minutes. Check
+                The last LAN scan finished 27m 0s ago; scans run every five minutes. Check
                 systemctl status netwatch-discovery.timer.
 
   - name: a blocklist that is not updated
@@ -223,6 +226,9 @@ tests:
       - eval_time: 71h
         alertname: NetwatchBlocklistStale
         exp_alerts: []
+      - eval_time: 72h20m
+        alertname: NetwatchBlocklistStale
+        exp_alerts: []
       - eval_time: 75h
         alertname: NetwatchBlocklistStale
         exp_alerts:
@@ -232,6 +238,39 @@ tests:
               description: >-
                 The blocklist was built 3d 3h 0m 0s ago; it is updated daily. See journalctl -u
                 netwatch-blocklist.
+
+  # Both VMs started after 25 days off (they run only when needed). At boot node_exporter
+  # serves the metrics file from before the shutdown; netwatch-metrics rewrites it at the first
+  # minute, the first LAN scan shows in it at minute 7 at the latest (the scan runs at the next
+  # five-minute mark), and the catch-up blocklist update lands within its random delay. The
+  # timestamps are old until then, but nothing has stopped: no freshness alert may fire.
+  # Regression: NetwatchBlocklistStale fired a minute after the start on 29 Nov 2026, and
+  # NetwatchDiscoveryStale could at a start just after a five-minute mark.
+  - name: a cold start after the host was off for 25 days
+    interval: 1m
+    input_series:
+      - series: netwatch_metrics_generated_timestamp_seconds{job="netwatch", instance="netwatch"}
+        values: "-2160000 60+60x90"
+      - series: netwatch_discovery_last_scan_timestamp_seconds{job="netwatch", instance="netwatch"}
+        values: "-2160000x6 304+300x18"
+      - series: netwatch_blocklist_generated_timestamp_seconds{job="netwatch", instance="netwatch"}
+        values: "-2160000x12 720x80"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: NetwatchBlocklistStale
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: NetwatchBlocklistStale
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: NetwatchBlocklistStale
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: NetwatchDiscoveryStale
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: NetwatchDiscoveryStale
+        exp_alerts: []
 
   - name: a disk filling up, and one nearly full
     interval: 1m

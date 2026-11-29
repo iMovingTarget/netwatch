@@ -22,8 +22,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Stopping dnsmasq no longer logs "Failed to revert interface configuration: Link lo is loopback
   device" now and then: Ubuntu's stop hook ignores `DNSMASQ_EXCEPT`, so Netwatch's drop-in
   turns it off (there is nothing for it to undo).
+- A planned shutdown of the Netwatch host no longer sends a `restart` alert when it comes back.
+  `netwatch-notify` now records its own clean stop; a boot after one is logged, and only a host
+  that went down without one (a crash, a power cut) raises the alert, now worded "went down
+  without a clean shutdown". Before, starting a VM that had been shut down on purpose looked
+  exactly like a crash.
+- The blocklist update that catches up after the host was off now runs within 10 minutes of the
+  boot instead of up to an hour later (`RandomizedDelaySec=10min`, was `1h`). A host started for
+  less than an hour at a time could otherwise keep an old list indefinitely.
+- Starting the VMs after more than 3 days off no longer fires NetwatchBlocklistStale a minute
+  later, before the catch-up update could run; it now waits 30 minutes. NetwatchDiscoveryStale
+  waits 10 minutes instead of 5, since the first scan after a start can take 6 minutes to show.
+  Both cases are in the promtool tests.
 
 ### Security
+- Grafana 13.2.7 (was 13.2.5) in the monitoring stack: a security release of the same 13.2 line
+  with three CVE fixes (24 Nov 2026). Prometheus stays on 3.13.5, the newest 3.13 LTS patch, and
+  Alertmanager on 0.34.2, the newest of its line.
 - `netwatch dns recent` and `dns top` escape control and non-ASCII characters in DNS names and
   answers, as the SSH and alert reports already did for usernames, so a name can't send escape
   sequences to the terminal. dnsmasq 2.92 already logs such names as `<name unprintable>`; this

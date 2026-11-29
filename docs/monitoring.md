@@ -143,8 +143,8 @@ together (two units down) arrive as one message.
 | NetwatchServiceRestarting | warning | more than 2 restarts in 15 minutes (a crash loop) |
 | NetwatchServiceStalled | critical | the heartbeat of netwatch-dns, netwatch-auth or netwatch-notify is over 5 minutes old |
 | NetwatchAlertsNotSent | critical | a Netwatch alert has waited over 10 minutes to be sent to Telegram |
-| NetwatchDiscoveryStale | warning | no LAN scan for 15 minutes |
-| NetwatchBlocklistStale | warning | the blocklist is over 3 days old |
+| NetwatchDiscoveryStale | warning | no LAN scan for 15 minutes, for 10 minutes |
+| NetwatchBlocklistStale | warning | the blocklist is over 3 days old, for 30 minutes |
 | NetwatchDiskFilling | warning | a filesystem will be full within 24 hours at the last 6 hours' rate |
 | NetwatchDiskAlmostFull | critical | a filesystem has under 10% free |
 
@@ -152,6 +152,12 @@ together (two units down) arrive as one message.
 
 The alerts that read a timestamp from the metrics file stay quiet while the file itself is
 stale: one stopped timer raises NetwatchMetricsStale, not five alerts at once.
+
+The VMs don't have to run all the time. After a start, the timestamps from before the shutdown
+are old until the first LAN scan (at the next five-minute mark) and the catch-up blocklist update
+(within 10 minutes) have run; the two freshness alerts wait 10 and 30 minutes before firing, so a
+start after days off is quiet. Start the Netwatch host before the monitoring host and stop it
+after, or NetwatchDown fires while only the monitoring host is up.
 
 Security events (failed-login attacks, new devices) are Netwatch's own alerts in its database
 (`netwatch alerts`); the dashboard counts them, but they are not Prometheus alerts.

@@ -152,12 +152,21 @@ was down in between, and it raises a `restart` alert:
 
 ```
 🟡 WARNING: restart
-The host restarted: last heartbeat 10:13:00 GMT, booted 10:50:00 GMT, down for about 37 min. Nothing on it could alert in between.
+The host went down without a clean shutdown: last heartbeat 10:13:00 GMT, booted 10:50:00 GMT, down for about 37 min. Nothing on it could alert in between.
 netwatch, 10:50:41 GMT
 ```
 
 You learn about an outage afterwards, not while it lasts. A restart of the service alone (an
 install, a crash of netwatch-notify) isn't a restart of the host, so it raises nothing.
+
+A planned shutdown raises nothing either. When systemd stops `netwatch-notify` (a shutdown of
+the host, or `systemctl stop`), it records the time; if that clean stop came after the last
+heartbeat, the downtime was planned and the next start only logs it ("the host was shut down
+cleanly at ..."). So shutting the VMs down when they aren't needed, or turning the PC off with
+Hyper-V's automatic stop action set to shut them down, doesn't send a message each time they
+come back. A crash, a power cut or a VM turned off hard still does. One case is misread: if
+`netwatch-notify` is stopped by hand and the host crashes later, before the service starts
+again, that crash counts as planned (and nothing was being sent in between anyway).
 
 ## Who watches the notifier
 
