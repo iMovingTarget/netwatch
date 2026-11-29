@@ -36,6 +36,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   Both cases are in the promtool tests.
 
 ### Security
+- Grafana 13.2.7 (was 13.2.5) in the monitoring stack: a security release of the same 13.2 line
+  with three CVE fixes (24 Nov 2026). Prometheus stays on 3.13.5, the newest 3.13 LTS patch, and
+  Alertmanager on 0.34.2, the newest of its line.
 - `netwatch dns recent` and `dns top` escape control and non-ASCII characters in DNS names and
   answers, as the SSH and alert reports already did for usernames, so a name can't send escape
   sequences to the terminal. dnsmasq 2.92 already logs such names as `<name unprintable>`; this
