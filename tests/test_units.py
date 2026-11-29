@@ -71,6 +71,16 @@ def test_scan_timer_runs_every_five_minutes() -> None:
     assert settings["WantedBy"] == ["timers.target"]
 
 
+def test_blocklist_catches_up_soon_after_a_boot() -> None:
+    # Regression: with RandomizedDelaySec=1h the catch-up run after a boot waited up to an hour
+    # (on 29 Nov 2026 it was due 15 minutes after the VM started), so a host that runs for less
+    # than that at a time never updated its blocklist.
+    settings = _settings("netwatch-blocklist.timer")
+    assert settings["OnCalendar"] == ["daily"]
+    assert settings["Persistent"] == ["true"]
+    assert settings["RandomizedDelaySec"] == ["10min"]
+
+
 def test_metrics_writer_has_no_network_and_writes_where_node_exporter_reads() -> None:
     settings = _settings("netwatch-metrics.service")
     assert settings["PrivateNetwork"] == ["yes"]

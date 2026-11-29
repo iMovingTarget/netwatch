@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   that went down without one (a crash, a power cut) raises the alert, now worded "went down
   without a clean shutdown". Before, starting a VM that had been shut down on purpose looked
   exactly like a crash.
+- The blocklist update that catches up after the host was off now runs within 10 minutes of the
+  boot instead of up to an hour later (`RandomizedDelaySec=10min`, was `1h`). A host started for
+  less than an hour at a time could otherwise keep an old list indefinitely.
 
 ### Security
 - `netwatch dns recent` and `dns top` escape control and non-ASCII characters in DNS names and
