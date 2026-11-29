@@ -30,6 +30,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The blocklist update that catches up after the host was off now runs within 10 minutes of the
   boot instead of up to an hour later (`RandomizedDelaySec=10min`, was `1h`). A host started for
   less than an hour at a time could otherwise keep an old list indefinitely.
+- Starting the VMs after more than 3 days off no longer fires NetwatchBlocklistStale a minute
+  later, before the catch-up update could run; it now waits 30 minutes. NetwatchDiscoveryStale
+  waits 10 minutes instead of 5, since the first scan after a start can take 6 minutes to show.
+  Both cases are in the promtool tests.
 
 ### Security
 - `netwatch dns recent` and `dns top` escape control and non-ASCII characters in DNS names and
