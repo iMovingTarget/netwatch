@@ -25,7 +25,9 @@ are kept in ``meta`` for the metrics, and every decision is logged.
 The notifier also detects one thing itself: a restart of its host. It records a heartbeat every
 minute; on start, a heartbeat from before the host booted means the host was down in between.
 Both Netwatch VMs run on one desktop PC, so nothing can send an alert while that PC is off, and
-the ``restart`` alert is the next best thing: when it went quiet, when it came back.
+the ``restart`` alert is the next best thing: when it went quiet, when it came back. A clean stop
+(the host shutting down, or systemctl stop) is recorded too; when the host was shut down that way
+after its last heartbeat, the downtime was planned and raises nothing.
 """
 
 from __future__ import annotations
@@ -57,6 +59,7 @@ NO_COOLDOWN = frozenset(ALERT_KINDS)  # every test and every restart is worth a 
 
 BASELINE_KEY = "notify.baseline_us"
 HEARTBEAT_KEY = "notify.heartbeat_us"
+STOPPED_KEY = "notify.stopped_us"
 LAST_SENT_KEY = "notify.last_sent"
 COUNTS_KEY = "notify.counts"
 ERRORS_KEY = "notify.telegram_errors"
@@ -166,9 +169,10 @@ def format_summary(
 def restart_message(boot_us: int, beat_us: int, now_us: int, tz: tzinfo | None = None) -> str:
     seconds = (boot_us - beat_us) / 1e6
     down = "under a minute" if seconds < 60 else f"about {_duration(seconds)}"
+    beat, boot = _clock(beat_us, now_us, tz), _clock(boot_us, now_us, tz)
     return (
-        f"The host restarted: last heartbeat {_clock(beat_us, now_us, tz)}, booted"
-        f" {_clock(boot_us, now_us, tz)}, down for {down}. Nothing on it could alert in between."
+        f"The host went down without a clean shutdown: last heartbeat {beat}, booted {boot},"
+        f" down for {down}. Nothing on it could alert in between."
     )
 
 
@@ -252,7 +256,14 @@ class Notifier:
         }
 
     def start(self, boot_us: int) -> Alert | None:
-        """Record the baseline on the first start; raise a restart alert after a reboot."""
+        """Record the baseline on the first start; raise a restart alert after a crash.
+
+        The host was down when the last heartbeat is older than the boot. If the notifier
+        stopped cleanly after that heartbeat, the host was shut down on purpose (a planned
+        shutdown, or the PC turned off with its VMs): that is logged, not alerted. Otherwise
+        the host went down without stopping its services (a crash, a power cut, a VM turned
+        off hard) and a ``restart`` alert says when.
+        """
         now_us = self._wall_us()
         raised = None
         with storage.transaction(self._conn):
@@ -262,15 +273,23 @@ class Notifier:
                 log.info("first start: the %d alerts raised before now will not be sent", earlier)
             else:
                 beat = storage.get_meta(self._conn, HEARTBEAT_KEY)
+                stopped = storage.get_meta(self._conn, STOPPED_KEY)
                 if beat is not None and int(beat) < boot_us:
-                    raised = Alert(
-                        ts_us=now_us,
-                        kind=KIND_RESTART,
-                        severity=SEVERITY_WARNING,
-                        subject=self._hostname,
-                        message=restart_message(boot_us, int(beat), now_us, self._tz),
-                    )
-                    alerts.add(self._conn, raised)
+                    if stopped is not None and int(stopped) >= int(beat):
+                        log.info(
+                            "the host was shut down cleanly at %s and booted %s: no restart alert",
+                            _clock(int(stopped), now_us, self._tz),
+                            _clock(boot_us, now_us, self._tz),
+                        )
+                    else:
+                        raised = Alert(
+                            ts_us=now_us,
+                            kind=KIND_RESTART,
+                            severity=SEVERITY_WARNING,
+                            subject=self._hostname,
+                            message=restart_message(boot_us, int(beat), now_us, self._tz),
+                        )
+                        alerts.add(self._conn, raised)
             storage.put_meta(self._conn, HEARTBEAT_KEY, str(now_us))
         if raised is not None:
             log.warning("ALERT %s %s: %s", raised.severity, raised.kind, raised.message)
@@ -278,6 +297,10 @@ class Notifier:
 
     def heartbeat(self) -> None:
         storage.set_meta(self._conn, HEARTBEAT_KEY, str(self._wall_us()))
+
+    def stopped(self) -> None:
+        """Record a clean stop, so a reboot after it isn't taken for a crash."""
+        storage.set_meta(self._conn, STOPPED_KEY, str(self._wall_us()))
 
     def prune(self) -> int:
         cutoff = self._wall_us() - RETENTION_DAYS * 86_400_000_000
@@ -430,6 +453,7 @@ def run(
                 next_prune = now + PRUNE_S
             if stop.wait(POLL_S):
                 break
+        notifier.stopped()
         log.info("stopped")
     return 0
 

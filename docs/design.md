@@ -159,7 +159,8 @@ tests and CI check. The [README](../README.md) has the short version; set-up gui
 - **A restart notice instead of an outside watchdog.** Both VMs run on one desktop PC, so when
   it is down nothing can alert. A dead man's switch (an outside service that alerts when pings
   stop) would report an outage while it lasts, but means an account with another service; the
-  `restart` alert reports it afterwards, with when it started and ended.
+  `restart` alert reports it afterwards, with when it started and ended. Only an unplanned
+  outage is reported: the notifier records its own clean stop, and a boot after one is quiet.
 
 ## Limitations
 

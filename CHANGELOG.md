@@ -22,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Stopping dnsmasq no longer logs "Failed to revert interface configuration: Link lo is loopback
   device" now and then: Ubuntu's stop hook ignores `DNSMASQ_EXCEPT`, so Netwatch's drop-in
   turns it off (there is nothing for it to undo).
+- A planned shutdown of the Netwatch host no longer sends a `restart` alert when it comes back.
+  `netwatch-notify` now records its own clean stop; a boot after one is logged, and only a host
+  that went down without one (a crash, a power cut) raises the alert, now worded "went down
+  without a clean shutdown". Before, starting a VM that had been shut down on purpose looked
+  exactly like a crash.
 
 ### Security
 - `netwatch dns recent` and `dns top` escape control and non-ASCII characters in DNS names and

@@ -83,7 +83,8 @@ set up in [alerting.md](alerting.md).
   summary. An alert counts as sent only once Telegram accepted it, so alerts raised while the
   internet is down go out when it is back.
 - **restart** (warning): on start, a heartbeat older than the host's boot means the host was
-  down; the message says from when to when.
+  down; the message says from when to when. A clean shutdown after the last heartbeat (a
+  planned one) raises nothing.
 - **Health alerts** go through Alertmanager on the monitoring host, with the same bot: grouped,
   repeated while they fire, and with a "resolved" message.
 - `netwatch notify test` sends a message through the running service, and every `install.sh`
