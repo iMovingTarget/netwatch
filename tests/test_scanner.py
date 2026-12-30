@@ -91,6 +91,36 @@ def test_second_pass_asks_only_the_silent_addresses_and_finds_sleepy_devices() -
     assert len(network.asked) == 253 + 252  # everyone, then everyone but the router
 
 
+def test_requests_are_spaced_out_enough_for_wifi_devices() -> None:
+    """Wi-Fi devices miss broadcasts sent in a fast burst, and a second fast pass doesn't help."""
+
+    class WifiNetwork(FakeNetwork):
+        """Its device loses any request that follows the one before by less than 10 ms."""
+
+        last_sent = float("-inf")
+
+        def send(self, frame: bytes) -> None:
+            packet = arp.parse(frame)
+            assert packet is not None
+            if self.now - self.last_sent < 0.0099:  # 10 ms, less float rounding
+                self.sleepy.add(packet.target_ip)
+            self.last_sent = self.now
+            super().send(frame)
+
+        def sleep(self, seconds: float) -> None:
+            self.now += seconds
+
+    network = WifiNetwork({"192.0.2.5": "00:00:5e:00:53:05"})
+    found = scanner.sweep(
+        network,
+        LOCAL,
+        scanner.targets(LOCAL.address),
+        monotonic=lambda: network.now,
+        sleep=network.sleep,
+    )
+    assert found == [Sighting("192.0.2.5", "00:00:5e:00:53:05")]
+
+
 def test_replies_not_meant_for_this_scan_are_ignored() -> None:
     network = FakeNetwork({})
     router = IPv4Address("192.0.2.1")

@@ -33,7 +33,7 @@ Opt-in: set `NETWATCH_DISCOVERY_INTERFACE`, for example `eth0`.
 
 - **Every device that answers ARP is recorded**: MAC address, latest IPv4 address, vendor from
   the IEEE registry (or "locally administered" for a phone's private Wi-Fi address), first and
-  last seen, and an optional label. The scan runs every five minutes and takes about four
+  last seen, and an optional label. The scan runs every five minutes and takes about eight
   seconds for a /24.
 - **The first scan is the baseline**: the devices on the network when discovery is switched on
   are recorded as known, without alerts.

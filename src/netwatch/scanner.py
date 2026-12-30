@@ -3,7 +3,8 @@
 The sweep sends one ARP request per address in the interface's subnet (a /24 is 253 requests,
 about 60 bytes each), then listens for replies addressed to this host. Devices that miss the first
 pass (a phone in Wi-Fi power save wakes at the next beacon, or not at all) are asked again in a
-second pass with a longer wait. A /24 takes about four seconds.
+second pass with a longer wait. Requests go out 10 ms apart, because Wi-Fi devices miss broadcasts
+sent in a faster burst. A /24 takes about eight seconds.
 
 Sending raw Ethernet frames needs CAP_NET_RAW, the only capability netwatch-discovery.service
 grants. The socket is bound to ARP frames on one interface and ignores this host's own outgoing
@@ -32,7 +33,9 @@ from netwatch import arp
 from netwatch.errors import ScanError
 
 MAX_ADDRESSES = 1024  # a /22: a home LAN is a /24; anything bigger is probably a mistake
-SEND_GAP_S = 0.002  # between requests, so a burst doesn't swamp a Wi-Fi access point
+# Between requests. At 2 ms, Wi-Fi devices that were awake and answering pings often missed both
+# passes; at 10 ms the same devices answered every sweep (measured on the VM's LAN, 2026-12-30).
+SEND_GAP_S = 0.010
 PASS_WAITS_S = (1.0, 2.0)  # how long to listen after each pass
 
 SYS_CLASS_NET = Path("/sys/class/net")
