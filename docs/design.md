@@ -101,6 +101,11 @@ tests and CI check. The [README](../README.md) has the short version; set-up gui
   ARP for its own address, so a sweep finds them whether or not they want to be found. A second
   pass asks the silent addresses again, because a phone in Wi-Fi power save often misses the
   first request.
+- **A slow sweep, because Wi-Fi drops bursts.** Requests go out 10 ms apart, so a /24 takes about
+  eight seconds. Up to v0.6.0 the gap was 2 ms (four seconds), and a smart heater that answered
+  pings was missed by scan after scan. The same sweep run six times at each speed found the heater
+  4 times and a phone once at 2 ms, and both every time at 10 ms and at 20 ms. It is one LAN and a
+  small sample, but a scan every five minutes has the extra four seconds to spare.
 - **A baseline, not an allowlist.** Alerting on every device on install day is noise, and an
   allowlist file is upkeep nobody keeps up. Whatever is there when discovery is switched on is
   known; anything after that alerts once and stays "new" until it is labelled. A scan that finds

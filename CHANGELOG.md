@@ -34,6 +34,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   later, before the catch-up update could run; it now waits 30 minutes. NetwatchDiscoveryStale
   waits 10 minutes instead of 5, since the first scan after a start can take 6 minutes to show.
   Both cases are in the promtool tests.
+- The LAN scan missed Wi-Fi devices that were awake: it sent its ARP requests 2 ms apart, and
+  devices on Wi-Fi lost them in the burst, so a new one could join without raising a `new-device`
+  alert. Requests now go out 10 ms apart; a /24 scan takes about 8 seconds instead of 4.
 
 ### Security
 - Grafana 13.2.7 (was 13.2.5) in the monitoring stack: a security release of the same 13.2 line
